@@ -1,0 +1,27 @@
+.tr-rules {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-top: 12px;
+}
+
+.tr-rule-card {
+	background-color: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: 12px 16px;
+}
+
+.tr-rule-card .setting-item:first-child {
+	border-top: none;
+	padding-top: 0;
+}
+
+.tr-rule-card .setting-item:last-child {
+	padding-bottom: 0;
+}
+
+.tr-empty {
+	color: var(--text-muted);
+	font-style: italic;
+}

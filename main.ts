@@ -1,75 +1,100 @@
-import { Plugin, MarkdownView } from 'obsidian';
-import { TextReplacerSettingsTab } from './settings'; // Ajusta la ruta según tu estructura de directorios
+import { Editor, MarkdownView, Notice, Plugin } from 'obsidian';
+import { TextReplacerSettingsTab } from './settings';
 
-interface Rule {
-    startDelimiter: string;
-    endDelimiter: string;
-    replacementText: string;
+export interface ReplacementRule {
+	startDelimiter: string;
+	endDelimiter: string;
+	replacementText: string;
+	keepDelimiters: boolean;
 }
 
-interface TextReplacerSettings {
-    rules: Rule[];
+export interface TextReplacerSettings {
+	rules: ReplacementRule[];
 }
 
-const DEFAULT_SETTINGS: TextReplacerSettings = {
-    rules: [
-        {
-            startDelimiter: 'FIRST_DELIMITER',
-            endDelimiter: 'SECOND_DELIMITER',
-            replacementText: 'REPLACED',
-        }
-    ]
+export const DEFAULT_SETTINGS: TextReplacerSettings = {
+	rules: [
+		{
+			startDelimiter: '<!-- START -->',
+			endDelimiter: '<!-- END -->',
+			replacementText: 'REPLACED',
+			keepDelimiters: true,
+		},
+	],
 };
 
+function escapeRegExp(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export default class TextReplacerPlugin extends Plugin {
-    settings: TextReplacerSettings;
+	settings: TextReplacerSettings;
 
-    async onload() {
-        await this.loadSettings();
+	async onload(): Promise<void> {
+		await this.loadSettings();
 
-        // Agrega el comando para reemplazar texto entre delimitadores
-        this.addCommand({
-            id: 'replace-text-between',
-            name: 'Replace text between delimiters',  // Cambiado a sentence case
-            callback: () => this.replaceTextBetween(),
-        });
+		this.addCommand({
+			id: 'replace-text-between',
+			name: 'Replace text between delimiters',
+			editorCallback: (editor: Editor) => {
+				this.replaceInEditor(editor);
+			},
+		});
 
-        // Agrega la pestaña de configuración
-        this.addSettingTab(new TextReplacerSettingsTab(this.app, this));
+		this.addSettingTab(new TextReplacerSettingsTab(this.app, this));
 
-        // Agrega el botón de ícono a la barra lateral
-        this.addRibbonIcon('replace', 'Replace text', () => {  // Cambiado a sentence case
-            this.replaceTextBetween();
-        });
-    }
+		this.addRibbonIcon('replace', 'Replace text between delimiters', () => {
+			const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
+			if (!activeView) {
+				new Notice('Open a Markdown note to replace text.');
+				return;
+			}
+			this.replaceInEditor(activeView.editor);
+		});
+	}
 
-    async replaceTextBetween() {
-        const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
-        if (activeView) {
-            const editor = activeView.editor;
-            const content = editor.getValue();
+	replaceInEditor(editor: Editor): void {
+		const content = editor.getValue();
+		let newText = content;
+		let totalMatches = 0;
 
-            let newText = content;
+		for (const rule of this.settings.rules) {
+			const { startDelimiter, endDelimiter, replacementText } = rule;
+			if (!startDelimiter || !endDelimiter) continue;
 
-            this.settings.rules.forEach(rule => {
-                const { startDelimiter, endDelimiter, replacementText } = rule;
-                newText = newText.replace(
-                    new RegExp(`${startDelimiter}([\\s\\S]*?)${endDelimiter}`, 'g'),
-                    (match, content) => {
-                        return `${startDelimiter}${replacementText}${endDelimiter}`;
-                    }
-                );
-            });
+			const keepDelimiters = rule.keepDelimiters ?? true;
+			const pattern = new RegExp(
+				`${escapeRegExp(startDelimiter)}([\\s\\S]*?)${escapeRegExp(endDelimiter)}`,
+				'g'
+			);
 
-            await editor.setValue(newText);
-        }
-    }
+			newText = newText.replace(pattern, () => {
+				totalMatches += 1;
+				return keepDelimiters
+					? `${startDelimiter}${replacementText}${endDelimiter}`
+					: replacementText;
+			});
+		}
 
-    async loadSettings() {
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
-    }
+		if (totalMatches === 0) {
+			new Notice('No matching delimiters found.');
+			return;
+		}
 
-    async saveSettings() {
-        await this.saveData(this.settings);
-    }
+		if (newText !== content) {
+			editor.setValue(newText);
+		}
+		new Notice(
+			`Replaced ${totalMatches} ${totalMatches === 1 ? 'match' : 'matches'}.`
+		);
+	}
+
+	async loadSettings(): Promise<void> {
+		const data = (await this.loadData()) as Partial<TextReplacerSettings> | null;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
+	}
+
+	async saveSettings(): Promise<void> {
+		await this.saveData(this.settings);
+	}
 }

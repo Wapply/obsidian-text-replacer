@@ -1,6 +1,6 @@
 {
 	"name": "text-replacer",
-	"version": "1.0.0",
+	"version": "1.0.2",
 	"description": "Replace text between specified delimiters.",
 	"main": "main.js",
 	"scripts": {
@@ -13,11 +13,8 @@
 	"license": "GPL-3.0-only",
 	"devDependencies": {
 		"@types/node": "^16.11.6",
-		"@typescript-eslint/eslint-plugin": "5.29.0",
-		"@typescript-eslint/parser": "5.29.0",
-		"builtin-modules": "3.3.0",
-		"esbuild": "0.17.3",
-		"obsidian": "^1.5.7-1",
+		"esbuild": "^0.28.2",
+		"obsidian": "^1.16.0",
 		"tslib": "2.4.0",
 		"typescript": "4.7.4"
 	}
